@@ -9,22 +9,22 @@ The main thread orchestrates and is the only one who talks to the owner. Archite
 
 ## Step 0: Input
 
-- The owner names the parent as `repo#N`.
-- Read the project instructions (CLAUDE.md) first; they override these defaults.
+- The owner names the parent as `repo#N`. If not, ask before Step 1.
+- Read the project instructions (CLAUDE.md) first (with no local checkout, read it from the Step 1 clone before any Architect starts); they override these defaults.
 
 ## Step 1: Read with gh
 
 - `gh issue view N -R <r> --json title,body,state`
 - `gh api repos/<r>/issues/N/sub_issues` (the GitHub MCP server can be down, so use `gh`).
-- Save the original parent body to the scratchpad now, for rollback.
-- No local checkout of the repo: `git clone --depth 1` into a new scratchpad folder so the Architects can read code.
+- Save the raw original parent body for rollback: `gh issue view N -R <r> --json body -q .body > <scratchpad file>`.
+- No local checkout of the repo: `git clone --depth 1 --branch <branch>` (the default branch unless the owner names one) into a new scratchpad folder so the Architects can read code.
 - A closed sub-issue gets a table row with verdict DONE and no Architect.
 
 ## Step 2: Architects (parallel, one per open sub-issue)
 
 Write each issue body to a scratchpad file and give the Architect the paths (issue, parent body, siblings, code). Forbid edits, GitHub tools and posting, and ask for plain text in the fields below (the local Architect persona speaks caveman style by default). Each returns:
 
-- verdict: READY, NEEDS DECISION, SPLIT, STALE or NOT NOW (DONE is for closed sub-issues and is set by the main session)
+- verdict: READY, NEEDS DECISION, SPLIT, STALE or NOT NOW (READY: build as written; NEEDS DECISION: an owner answer is missing; SPLIT: too big for one PR; STALE: the text no longer matches the code, rewrite it; NOT NOW: valid but blocked or deferred; DONE: closed, set by the main session)
 - one-sentence description
 - files with logic (mechanical files are not counted: lockfiles, module declarations, example configs and other rote edits)
 - builder runs (one run is one builder agent pass over the spec; used for the points, not a table column) and AI weekly credit points, with the basis
@@ -44,22 +44,22 @@ Label every Architect result as self-reported.
 ## Step 4: Re-scope
 
 - An Architect proposes split, fold, drop or reorder. Prefer one PR per sub-issue, fold sub-issues that overlap, and drop work that an owner decision made unnecessary.
-- The main session writes new or rewritten sub-issue bodies, closures and link changes, only after the owner says yes.
-- Link: `gh api -X POST repos/<r>/issues/<parent>/sub_issues -F sub_issue_id=<id>`
-- Unlink: `gh api -X DELETE repos/<r>/issues/<parent>/sub_issue -F sub_issue_id=<id>`
+- The main session writes new or rewritten sub-issue bodies, closures and link changes, only after the owner says yes to the exact text or command shown.
+- Link: `gh api -X POST repos/<r>/issues/N/sub_issues -F sub_issue_id=<id>`
+- Unlink: `gh api -X DELETE repos/<r>/issues/N/sub_issue -F sub_issue_id=<id>`
 - `<id>` is the issue id from `gh api repos/<r>/issues/<n> -q .id`, not the issue number.
 - A drop means: comment the decision, close the issue (`gh issue close N -R <r> --reason "not planned"`), unlink it, and remove its table row and diagram node, each only on the owner's yes.
 
 ## Step 5: Parent body draft
 
-An Architect drafts the new body from the template below and returns the text. It also lists the owner decisions (issue, decision, under a heading with the decision date) and the corrections found against the code. The local `Architect` definition has no Write or Bash tool (in this repo: `.claude/agents/architect.md`), so the main session writes the file.
+An Architect drafts the new body from the template below and returns the text. It also lists the owner decisions (issue, decision, under a heading with the decision date) and the corrections found against the code. The local `Architect` definition has no Write or Bash tool (in this repo: `.claude/agents/architect.md`; it does grant GitHub write tools, see the intro), so the main session writes the file.
 
 ## Step 6: Post
 
 - Show the full draft to the owner.
 - Post only on a yes: `gh issue edit N -R <r> --body-file <file>`.
 - Read the body back with `gh issue view` and compare it with the draft.
-- Report the rollback file path. To roll back: `gh issue edit N -R <r> --body-file <rollback file>`; revert links and closures by hand (`gh issue reopen`, re-link).
+- Report the rollback file path. Rollback is a rewrite, so run it only on the owner's yes: `gh issue edit N -R <r> --body-file <rollback file>`; revert links and closures by hand (`gh issue reopen`, re-link). GitHub also keeps the previous body in the issue's edit history.
 
 ## Safety rules
 
@@ -71,7 +71,7 @@ An Architect drafts the new body from the template below and returns the text. I
 
 ## Parent body template
 
-Order: Goal, Task dependencies (diagram above the Sub-issues table), Sub-issues, Owner decisions, Corrections, Out of scope.
+Order: Goal, Task dependencies (diagram above the Sub-issues table), Sub-issues, Owner decisions, Corrections found against the code, Out of scope.
 
 Colours: green for DONE, blue for READY, amber for every other verdict.
 
