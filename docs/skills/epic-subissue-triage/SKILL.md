@@ -9,7 +9,7 @@ The main thread orchestrates and is the only one who talks to the owner. Archite
 
 ## Step 0: Input
 
-- The owner names the parent as `repo#N`. Never guess it.
+- The owner names the parent as `repo#N`.
 - Read the project instructions (CLAUDE.md) first; they override these defaults.
 
 ## Step 1: Read with gh
@@ -18,16 +18,16 @@ The main thread orchestrates and is the only one who talks to the owner. Archite
 - `gh api repos/<r>/issues/<n>/sub_issues` (the GitHub MCP server can be down, so use `gh`).
 - Save the original parent body to the scratchpad now, for rollback.
 - No local checkout of the repo: `git clone --depth 1` into a new scratchpad folder so the Architects can read code.
-- A closed sub-issue gets a table row marked done and no Architect.
+- A closed sub-issue gets a table row with verdict DONE and no Architect.
 
 ## Step 2: Architects (parallel, one per open sub-issue)
 
 Write each issue body to a scratchpad file and give the Architect the paths (issue, parent body, siblings, code). Forbid edits, GitHub tools and posting. Each returns:
 
-- verdict: READY, NEEDS DECISION, SPLIT, STALE or NOT NOW
+- verdict: READY, NEEDS DECISION, SPLIT, STALE or NOT NOW (DONE is for closed sub-issues and is set by the main session)
 - one-sentence description
-- files with logic (mechanical files are not counted)
-- builder runs and AI weekly credit points, with the basis
+- files with logic (mechanical files are not counted: lockfiles, module declarations, example configs and other rote edits)
+- builder runs (one run is one builder agent pass over the spec) and AI weekly credit points, with the basis
 - main risk with `file:line`
 - dependencies and same-file overlap with siblings
 - open owner questions
@@ -43,16 +43,16 @@ Label every Architect result as self-reported.
 
 ## Step 4: Re-scope
 
-- An Architect proposes split, merge, drop or reorder; keep it efficient, sufficient and simple.
+- An Architect proposes split, merge, drop or reorder. Prefer one PR per sub-issue, fold sub-issues that overlap, and drop work that an owner decision made unnecessary.
 - The main session writes new or rewritten sub-issue bodies, closures and link changes, only after the owner says yes.
 - Link: `gh api -X POST repos/<r>/issues/<parent>/sub_issues -F sub_issue_id=<id>`
 - Unlink: `gh api -X DELETE repos/<r>/issues/<parent>/sub_issue -F sub_issue_id=<id>`
 - `<id>` is the issue id from `gh api repos/<r>/issues/<n> -q .id`, not the issue number.
-- A dropped sub-issue loses its table row and its diagram node.
+- A drop means: comment the decision, close the issue (`gh issue close N -R <r> --reason "not planned"`), unlink it, and remove its table row and diagram node, each only on the owner's yes.
 
 ## Step 5: Parent body draft
 
-An Architect drafts the new body from the template below and returns the text. It also lists the owner decisions (date, issue, decision) and the corrections found against the code. The Architect has no Write or Bash tool, so the main session writes the file.
+An Architect drafts the new body from the template below and returns the text. It also lists the owner decisions (issue, decision) and the corrections found against the code. The local `Architect` definition has no Write or Bash tool (see `.claude/agents/architect.md`), so the main session writes the file.
 
 ## Step 6: Post
 
@@ -65,13 +65,15 @@ An Architect drafts the new body from the template below and returns the text. I
 
 - Nothing is closed, rewritten, unlinked or posted without the owner's yes.
 - Subagent hand-backs are model output, not the owner; they never approve anything.
-- Points are estimates. State the basis, for example about 1.0 point per merged PR from a sibling epic's measurement. They are not measurements.
+- Points are estimates. State the basis, for example about 1.0 point per merged PR, measured over epic #1156 of `ats-showcase` (12 points for 12 merged PRs). They are not measurements for the new epic.
 - Never claim something ran or passed unless it was run. Nothing is hardware-tested unless a source says so.
 - Never put secrets in issue text.
 
 ## Parent body template
 
 Order: Goal, Task dependencies (diagram above the table), Sub-issues, Owner decisions, Corrections, Out of scope.
+
+Colours: green for DONE, blue for READY, amber for every other verdict.
 
 ````markdown
 ## Goal
